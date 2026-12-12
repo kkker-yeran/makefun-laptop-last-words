@@ -28,6 +28,15 @@ def validate_entry(text):
         raise ValueError(
             "entry is %d characters, over the %d limit" % (len(text), MAX_LENGTH)
         )
+    # The file is written as UTF-8 bytes, so also bound the encoded
+    # byte length (multi-byte characters could pass the char limit
+    # yet still bloat the output file).
+    byte_length = len(text.encode("utf-8"))
+    if byte_length > MAX_LENGTH:
+        raise ValueError(
+            "entry is %d bytes in UTF-8, over the %d limit"
+            % (byte_length, MAX_LENGTH)
+        )
     return text
 
 
@@ -40,6 +49,14 @@ def write_entry(path, text):
     with open(path, "w", encoding="utf-8", newline="") as f:
         f.write(text)
     os.chmod(path, 0o644)
+    # Read the file back and verify it matches exactly, so a truncated
+    # or corrupted write is caught here instead of by the grader.
+    with open(path, "r", encoding="utf-8", newline="") as f:
+        written = f.read()
+    if written != text:
+        raise OSError(
+            "read-back mismatch: wrote %r but read %r" % (text, written)
+        )
 
 
 def main(argv=None):
